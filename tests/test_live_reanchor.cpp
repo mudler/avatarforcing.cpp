@@ -18,6 +18,9 @@
 // prints the difference to the portrait every 10 s (mean absolute difference
 // and SSIM). Off by default: on a CPU a 120 s call takes hours.
 //
+// The motion fade comparison uses a fixed uint8 scale
+// (GenOptions::u8_fixed_range), so that a step between two frames is a change
+// of the picture and not of the scale.
 // Needs AVATARFORCING_TEST_GGUF; exits 77 (skip) when it is unset. Optional:
 // AVATARFORCING_TEST_PORTRAIT (a 512x512 face image; else a synthetic
 // image), AVATARFORCING_TEST_WAV (speech of at least 2.4 s; else a synthetic
@@ -337,23 +340,32 @@ int main() {
     // but the step into the fade must look like normal motion, and the
     // jump must be spread out.
     {
+    // The uint8 conversion scales each block with its own min and max. The
+    // synthetic portrait decodes to a narrow range, so that scaling steps the
+    // brightness of the whole frame at every block edge, with no reanchor too,
+    // and every seam of the fade is a block edge. Both calls here use a fixed
+    // scale to measure the fade alone.
+    af::GenOptions fixed = go;
+    fixed.u8_fixed_range = true;
+    const CallResult m = run_call(e, fixed, fast, image, 9, {});
+    CHECK(m.ok && m.reanchors == std::vector<int64_t>({30, 70}), "motion fade reanchors: %s", list(m.reanchors).c_str());
     af::LiveOptions nofade = fast;
     nofade.reanchor_fade_frames = 0;
-    const CallResult c = run_call(e, go, nofade, image, 9, {});
+    const CallResult c = run_call(e, fixed, nofade, image, 9, {});
     CHECK(c.ok && c.reanchors == std::vector<int64_t>({30, 70}), "no fade reanchors: %s", list(c.reanchors).c_str());
-    if (c.ok && c.frames.size() == 90 && a.frames.size() == 90) {
+    if (c.ok && m.ok && c.frames.size() == 90 && m.frames.size() == 90) {
         // The frames before the first reanchor do not depend on the fade.
         bool same = true;
-        for (int f = 0; f < 30; ++f) same = same && a.frames[f] == c.frames[f];
+        for (int f = 0; f < 30; ++f) same = same && m.frames[f] == c.frames[f];
         CHECK(same, "the fade changed the frames before the reanchor");
         double rest = 0;
         for (int i = 1; i < 90; ++i)
             if (!((i >= 30 && i < 55) || (i >= 70 && i < 95)))
-                rest = std::max(rest, mean_abs(a.frames[i].data(), a.frames[i - 1].data(), fb));
+                rest = std::max(rest, mean_abs(m.frames[i].data(), m.frames[i - 1].data(), fb));
         for (int t : {30, 70}) {
             const double jump = mean_abs(c.frames[t].data(), c.frames[t - 1].data(), fb);
-            const double entry = mean_abs(a.frames[t].data(), a.frames[t - 1].data(), fb);
-            const double fade = max_step(a.frames, t, std::min(90, t + 25));
+            const double entry = mean_abs(m.frames[t].data(), m.frames[t - 1].data(), fb);
+            const double fade = max_step(m.frames, t, std::min(90, t + 25));
             std::printf("continuity at %d: step %.3f with no fade; with the motion fade %.3f into the fade, %.3f at "
                         "most in it; %.3f at most outside the fades (0..255)\n", t, jump, entry, fade, rest);
             CHECK(entry <= kMotionSlack * rest, "the step into the fade at %d is %.3f, the motion elsewhere %.3f", t,

@@ -85,7 +85,10 @@ public:
     // The app's uint8 conversion of one block of frames: clamp to [-1, 1],
     // block-wide min/max scaling to [0, 255] with eps 1e-8, truncate.
     // pixels: [n, 3, H, W]; out: [n, H, W, 3].
-    static void to_u8(const float* pixels, int n, int h, int w, std::vector<uint8_t>& out);
+    // fixed_range: scale [-1, 1] instead of the block's min/max. For tests
+    // that compare frames across blocks.
+    static void to_u8(const float* pixels, int n, int h, int w, std::vector<uint8_t>& out,
+                      bool fixed_range = false);
 
 private:
     struct StyledConv {

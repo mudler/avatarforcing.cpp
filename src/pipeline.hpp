@@ -79,6 +79,7 @@ struct GenOptions {
     bool normalized = true;    // wav2vec2 input: normalized (offline path) or raw (live app)
     int max_seconds = 30;      // offline only: keep the first N s of audio; 0: no limit
     bool profile = false;      // per-op decoder profile (slow)
+    bool u8_fixed_range = false;   // for tests: MotionModel::to_u8 fixed_range
 };
 
 // Reads a portrait image (PNG, JPEG or BMP) that must be size x size, as

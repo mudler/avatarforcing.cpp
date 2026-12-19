@@ -522,9 +522,10 @@ nfe 6, against the PyTorch reference frames): min SSIM 0.999987, mean
 F32 frames of the same GPU: min SSIM 0.997258. The frames with and without
 `--overlap` are identical.
 
-`test_live_reanchor` fails its continuity check at frame 30 on this machine.
-It fails with the same numbers on an x86 CPU, so the cause is not the GPU
-backend.
+`test_live_reanchor` failed its continuity check at frame 30 on this machine
+and on an x86 CPU. The check measured the per-block uint8 scaling, not the
+fade, and now uses a fixed scale. The test passes on an x86 CPU. It has not
+run on ROCm since that change.
 
 ### Performance on ROCm
 

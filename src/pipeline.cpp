@@ -421,7 +421,7 @@ bool Generator::decode(const float* latent, int n, std::vector<float>& px, std::
 // finished steady blocks, the pipeline throughput.
 bool Generator::output(const std::vector<float>& px, int n, std::string& err) {
     const auto td = Clock::now();
-    MotionModel::to_u8(px.data(), n, S_, S_, u8_);
+    MotionModel::to_u8(px.data(), n, S_, S_, u8_, o_.u8_fixed_range);
     const bool ok = sink_(u8_.data(), n, err);
     stats_.ms_out += ms_since(td);
     stats_.frames += n;
