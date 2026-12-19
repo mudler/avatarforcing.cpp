@@ -32,7 +32,10 @@ Backend::Backend(int n_threads, const std::string& device) {
     if (d.empty() || d == "cpu") {
         dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
     } else if (d == "gpu") {
+        // ggml gives an integrated GPU (an APU such as AMD Strix Halo) its
+        // own device type.
         dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+        if (!dev) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
     } else if (d.rfind("cuda", 0) == 0) {
         int idx = 0;
         if (d.size() > 4) idx = std::atoi(d.c_str() + (d[4] == ':' ? 5 : 4));
