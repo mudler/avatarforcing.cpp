@@ -1,6 +1,6 @@
-# GPU backends (CUDA and ROCm)
+# GPU backends (CUDA, ROCm, Vulkan)
 
-The whole pipeline runs on the ggml CUDA backend (for ROCm see "ROCm (HIP)"): the wav2vec2 audio
+The whole pipeline runs on the ggml CUDA backend (for the others see "ROCm (HIP)" and "Vulkan"): the wav2vec2 audio
 features, the condition embedder and flow transformer of the sampler, and the
 motion encoder and decoder. No op falls back to the CPU. The host does only
 the small per-step work of the sampler (the CFG combination and the
@@ -567,3 +567,61 @@ sources (not tested on a Mac):
   unknown. The implicit-GEMM kernel of the CUDA patch would port directly.
 - `NORM` already uses two passes on Metal; `CONCAT`, `IM2COL`, `SOFT_MAX`,
   `LEAKY_RELU`, `TANH`, `SIGMOID` and `GELU_ERF` are supported.
+
+## Vulkan
+
+The same pipeline runs on the ggml Vulkan backend, for GPUs without CUDA.
+The build needs `glslc`, the Vulkan headers and loader, and SPIRV-Headers
+(Ubuntu: `glslc libvulkan-dev spirv-headers`, and `mesa-vulkan-drivers` for
+AMD and Intel GPUs).
+
+```sh
+git submodule update --init
+cmake -B build -DGGML_VULKAN=ON
+cmake --build build -j
+build/examples/cli/avatarforcing-cli --backend vulkan --model avatarforcing-f16.gguf \
+    --portrait portrait512.png --audio speech.wav -o out.mp4
+```
+
+`--backend` takes `vulkan`, `vulkan:N` or `gpu`. ggml lists a GPU that shares
+the system memory as an integrated GPU; `gpu` takes it when there is no
+discrete one.
+
+`patches/ggml-0006-grid-sample-vulkan.patch` adds the `GRID_SAMPLE` shader, and
+`patches/ggml-0007-vulkan-no-fp16.patch` the switch `GGML_VK_NO_FP16`, which
+this build sets. Without it ggml holds the
+operands of F32 matrix products in float16 (with cooperative matrices too) and
+the flow, motion and wav2vec2 parity tests fail. The switch turns off float16
+arithmetic and cooperative matrices for the whole Vulkan backend; F16 weights
+still load. `patches/ggml-0008-vulkan-norm-two-pass.patch` computes the mean
+and the variance of `ggml_norm` in two passes, as the CUDA build does: the
+one-pass shader is 8e-3 off the CPU on an input with a large mean.
+
+`test_grid_sample` compares the shader with the CPU kernel. It is
+bit-identical on a driver that fuses `fma()` (Mesa RADV); Mesa llvmpipe rounds
+twice and differs by up to 5e-7, inside the test gate. `test_gpu_ops` also
+runs on Vulkan, without the stream priority check. Its `grid_sample` gates are
+bit-exact, so they fail on a driver that rounds `fma()` twice.
+
+The decoder uses the CPU graph (phase convolutions) with a 10-frame block per
+graph: the CUDA decoder graph needs convolutions that the Vulkan backend does
+not have. There is no kernel fusion and no stream priority. With overlap, a
+sampler block takes about 380 ms instead of 47 ms (F16), because it shares the
+GPU with the decoder, so overlap saves little.
+
+Measured on an AMD Ryzen AI Max+ 395 with its Radeon 8060S (Mesa 25.2.8
+RADV), for 11 s of speech (275 frames, nfe 6), mp4 output, default options. The
+parity tests pass on this GPU with the CPU gates.
+
+| | F16, GPU | F32, GPU | F16, CPU | F32, CPU |
+|---|---:|---:|---:|---:|
+| generate | 10.0 s | 11.2 s | 57.9 s | 61.5 s |
+| decoder, per frame | 31 ms | 34 ms | 202 ms | 214 ms |
+| sampler, per block, no overlap | 47 ms | 65 ms | 53 ms | 71 ms |
+
+The CPU runs use `--threads 16`, one per core; the default of 32 threads is
+two to three times slower on this processor.
+
+Against the CPU frames of the same input (`scripts/compare_frames.py`), the
+GPU frames have a minimum SSIM of 0.999997 with F32 (largest pixel difference
+1) and 0.99897 with F16 (largest 15).

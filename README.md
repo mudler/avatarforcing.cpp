@@ -33,7 +33,7 @@ The model has three parts:
 | M11 | Quantized GGUF: `avatarforcing-quantize` (F16, Q8_0, K types) with a per-tensor type policy, `test_quant` against F32, end-to-end SSIM gates; F16 passes, Q8_0 does not (`docs/quantization.md`) | done |
 
 The C++ library holds all three parts in F32 or F16 (`docs/quantization.md`)
-on the ggml CPU, CUDA or ROCm backend (`docs/gpu.md`): the
+on the ggml CPU, CUDA, ROCm or Vulkan backend (`docs/gpu.md`): the
 flow transformer and its sampler loop (primer and steady blocks, rolling KV
 cache, two-branch CFG), the motion autoencoder, and the wav2vec2 audio
 features. The parity results against the PyTorch dumps are in
@@ -119,6 +119,7 @@ stb_image, stb_image_write and dr_wav are vendored under `third_party/`.
 For the CUDA backend add `-DGGML_CUDA=ON` (and `-DCMAKE_CUDA_ARCHITECTURES=...`
 for your GPU) and run the tool with `--backend cuda`; see `docs/gpu.md`.
 For AMD GPUs add `-DGGML_HIP=ON` (ROCm) and run with `--backend rocm`.
+For Vulkan add `-DGGML_VULKAN=ON` and run it with `--backend vulkan`.
 CMake applies the ggml patches in `patches/` to a copy of the submodule in
 the build tree (a `grid_sample` operator and strict float32 settings for
 the GPU), so `git` must be on `PATH` at configure time.
@@ -141,7 +142,7 @@ AVATARFORCING_TEST_THREADS=8 \
 ctest --test-dir build --output-on-failure
 ```
 
-`AVATARFORCING_TEST_BACKEND=cuda` (or `rocm`) runs the tests on the GPU.
+`AVATARFORCING_TEST_BACKEND=cuda` (or `rocm`, `vulkan`) runs the tests on the GPU.
 
 `test_flow_parity` and `test_sampler_parity` read the flow baseline,
 `test_motion_parity` the motion baseline and `test_wav2vec2_parity` the
