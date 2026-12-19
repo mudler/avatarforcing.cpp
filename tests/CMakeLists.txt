@@ -7,6 +7,9 @@ function(af_add_test name)
   set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77)
 endfunction()
 
+# GGML_OP_GRID_SAMPLE on AVATARFORCING_TEST_BACKEND; needs no model.
+af_add_test(test_grid_sample)
+
 af_add_test(test_flow_parity)
 set_tests_properties(test_flow_parity PROPERTIES LABELS "model" TIMEOUT 1800)
 

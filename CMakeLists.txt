@@ -29,8 +29,9 @@ if(NOT DEFINED GGML_LLAMAFILE)
 endif()
 
 # ggml is used with the patches in patches/ applied: a grid_sample operator
-# with CPU and CUDA kernels (ggml-hip builds the CUDA one for ROCm), and a
-# switch that keeps the CUDA GEMMs in full float32 (no TF32). The submodule stays clean; configure copies it to the
+# with CPU, CUDA (ggml-hip builds the CUDA one for ROCm) and Vulkan kernels, and
+# a switch that keeps the CUDA GEMMs in full float32 (no TF32). The submodule
+# stays clean; configure copies it to the
 # build tree and applies the patches there.
 set(AF_GGML_SRC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml)
 set(AF_GGML_PATCHED ${CMAKE_CURRENT_BINARY_DIR}/ggml-patched)

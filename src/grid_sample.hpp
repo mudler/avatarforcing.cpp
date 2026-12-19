@@ -16,8 +16,9 @@ namespace af {
 //   result: [W, H, C, B] F32.
 //
 // This is GGML_OP_GRID_SAMPLE, an operator that patches/ adds to the
-// vendored ggml, with a CPU and a CUDA kernel of the same arithmetic (the
-// results are bit-identical; see grid_sample.cpp for the exact rounding).
+// vendored ggml, with CPU, CUDA and Vulkan kernels of the same arithmetic. CPU
+// and CUDA results are bit-identical (see grid_sample.cpp for the exact
+// rounding); Vulkan results are too when the driver fuses fma().
 ggml_tensor* grid_sample_bilinear_zeros(ggml_context* ctx, ggml_tensor* feat, ggml_tensor* grid);
 
 // Host reference of the same computation, for tests. Same layouts as above.

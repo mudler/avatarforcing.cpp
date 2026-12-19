@@ -1,0 +1,215 @@
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 9a36b45..0b697ef 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -926,6 +926,7 @@ struct vk_device_struct {
+     std::map<vk_conv2d_pipeline_state, vk_pipeline> pipeline_conv_transpose_2d_f16_f32[CONV_SHAPE_COUNT];
+     vk_pipeline pipeline_conv2d_dw_whcn_f32, pipeline_conv2d_dw_whcn_f16_f32;
+     vk_pipeline pipeline_conv2d_dw_cwhn_f32, pipeline_conv2d_dw_cwhn_f16_f32;
++    vk_pipeline pipeline_grid_sample_f32;
+ 
+     std::map<vk_fa_pipeline_state, vk_pipeline> pipeline_flash_attn_f32_f16;
+ 
+@@ -1687,6 +1688,19 @@ struct vk_op_conv2d_dw_push_constants {
+     int32_t dilation_y;
+ };
+ 
++struct vk_op_grid_sample_push_constants {
++    uint32_t ne;
++    uint32_t w_in;
++    uint32_t h_in;
++    uint32_t channels;
++    uint32_t b_feat;
++    uint32_t w;
++    uint32_t h;
++    uint32_t a_offset;
++    uint32_t b_offset;
++    uint32_t d_offset;
++};
++
+ struct vk_op_upscale_push_constants {
+     uint32_t ne; uint32_t a_offset; uint32_t d_offset;
+     uint32_t ne00; uint32_t ne01;
+@@ -5476,6 +5490,7 @@ static void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_conv2d_dw_cwhn_f32, "conv2d_dw_cwhn_f32", conv2d_dw_cwhn_f32_len, conv2d_dw_cwhn_f32_data, "main", 3, sizeof(vk_op_conv2d_dw_push_constants), {512, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_conv2d_dw_whcn_f16_f32, "conv2d_dw_whcn_f16_f32", conv2d_dw_whcn_f16_f32_len, conv2d_dw_whcn_f16_f32_data, "main", 3, sizeof(vk_op_conv2d_dw_push_constants), {512, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_conv2d_dw_cwhn_f16_f32, "conv2d_dw_cwhn_f16_f32", conv2d_dw_cwhn_f16_f32_len, conv2d_dw_cwhn_f16_f32_data, "main", 3, sizeof(vk_op_conv2d_dw_push_constants), {512, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_grid_sample_f32, "grid_sample_f32", grid_sample_f32_len, grid_sample_f32_data, "main", 3, sizeof(vk_op_grid_sample_push_constants), {512, 1, 1}, {}, 1);
+ 
+     for (uint32_t use_push = 0; use_push < 2; ++use_push) {
+         for (uint32_t i = 0; i < num_topk_moe_pipelines; ++i) {
+@@ -10870,6 +10885,11 @@ static vk_pipeline ggml_vk_op_get_pipeline(ggml_backend_vk_context * ctx, const
+             return pipeline;
+         }
+         return nullptr;
++    case GGML_OP_GRID_SAMPLE:
++        if (src0->type == GGML_TYPE_F32 && src1->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32) {
++            return ctx->device->pipeline_grid_sample_f32;
++        }
++        return nullptr;
+     case GGML_OP_CONV_2D_DW:
+         if (src0->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32) {
+             if (ggml_is_contiguous(src1)) {
+@@ -10988,6 +11008,14 @@ template <> void init_pushconst_tensor_offsets(ggml_backend_vk_context * ctx, vk
+     GGML_UNUSED(src3);
+ }
+ 
++template <> void init_pushconst_tensor_offsets(ggml_backend_vk_context * ctx, vk_op_grid_sample_push_constants &p, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * src2, const ggml_tensor * src3, ggml_tensor * dst) {
++    p.a_offset = get_misalign_bytes(ctx, src0) / ggml_type_size(src0->type);
++    p.b_offset = get_misalign_bytes(ctx, src1) / ggml_type_size(src1->type);
++    p.d_offset = get_misalign_bytes(ctx, dst)  / ggml_type_size(dst->type);
++
++    GGML_UNUSED(src2);
++    GGML_UNUSED(src3);
++}
+ template <> void init_pushconst_tensor_offsets(ggml_backend_vk_context * ctx, vk_op_upscale_push_constants &p, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * src2, const ggml_tensor * src3, ggml_tensor * dst) {
+     const uint32_t a_offset = get_misalign_bytes(ctx, src0) / ggml_type_size(src0->type);
+     const uint32_t d_offset = get_misalign_bytes(ctx, dst) / ggml_type_size(dst->type);
+@@ -11246,6 +11274,7 @@ static void ggml_vk_op_f32(ggml_backend_vk_context * ctx, vk_context& subctx, co
+     case GGML_OP_UNARY:
+     case GGML_OP_GLU:
+     case GGML_OP_CONV_2D_DW:
++    case GGML_OP_GRID_SAMPLE:
+         {
+             uint32_t ne = ggml_nelements(dst);
+             if (op == GGML_OP_CPY && ggml_is_quantized(src0->type) && ggml_is_quantized(dst->type)) {
+@@ -13142,6 +13171,19 @@ static void ggml_vk_conv_2d_dw(ggml_backend_vk_context * ctx, vk_context& subctx
+     ggml_vk_op_f32(ctx, subctx, src0, src1, nullptr, nullptr, dst, GGML_OP_CONV_2D_DW, std::move(p));
+ }
+ 
++static void ggml_vk_grid_sample(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
++    vk_op_grid_sample_push_constants p{};
++    p.ne = ggml_nelements(dst);
++    p.w_in = src0->ne[0];
++    p.h_in = src0->ne[1];
++    p.channels = src0->ne[2];
++    p.b_feat = src0->ne[3];
++    p.w = dst->ne[0];
++    p.h = dst->ne[1];
++
++    ggml_vk_op_f32(ctx, subctx, src0, src1, nullptr, nullptr, dst, GGML_OP_GRID_SAMPLE, std::move(p));
++}
++
+ static void ggml_vk_leaky_relu(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, ggml_tensor * dst) {
+     const float * op_params = (const float *)dst->op_params;
+     ggml_vk_op_f32<vk_op_push_constants>(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_LEAKY_RELU, { (uint32_t)ggml_nelements(src0), 0, op_params[0], 0.0f, 0.0f, 0.0f });
+@@ -14519,6 +14561,10 @@ static bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgr
+     case GGML_OP_CONV_2D_DW:
+         ggml_vk_conv_2d_dw(ctx, compute_ctx, src0, src1, node);
+ 
++        break;
++    case GGML_OP_GRID_SAMPLE:
++        ggml_vk_grid_sample(ctx, compute_ctx, src0, src1, node);
++
+         break;
+     case GGML_OP_LEAKY_RELU:
+         ggml_vk_leaky_relu(ctx, compute_ctx, src0, node);
+@@ -17207,6 +17253,10 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+         case GGML_OP_CONV_2D_DW:
+             return (op->src[0]->type == GGML_TYPE_F32 || op->src[0]->type == GGML_TYPE_F16)
+                 && op->src[1]->type == GGML_TYPE_F32;
++        case GGML_OP_GRID_SAMPLE:
++            return ggml_is_contiguous(op->src[0]) && op->src[0]->type == GGML_TYPE_F32
++                && ggml_is_contiguous(op->src[1]) && op->src[1]->type == GGML_TYPE_F32
++                && op->type == GGML_TYPE_F32;
+         case GGML_OP_POOL_2D:
+             return ggml_is_contiguous(op->src[0]) && op->src[0]->type == GGML_TYPE_F32;
+         case GGML_OP_RWKV_WKV6:
+diff --git a/src/ggml-vulkan/vulkan-shaders/grid_sample.comp b/src/ggml-vulkan/vulkan-shaders/grid_sample.comp
+new file mode 100644
+index 0000000..9fed962
+--- /dev/null
++++ b/src/ggml-vulkan/vulkan-shaders/grid_sample.comp
+@@ -0,0 +1,79 @@
++#version 450
++
++#include "types.glsl"
++
++// GGML_OP_GRID_SAMPLE: bilinear, zero padding, align_corners = false. The
++// arithmetic is that of the CPU kernel (ggml_compute_forward_grid_sample):
++// the same operations in the same order, each rounded once ("precise" stops
++// the compiler from fusing or reassociating them), and the three fma() calls
++// fused.
++
++layout (push_constant) uniform parameter
++{
++    uint ne;
++    uint w_in;
++    uint h_in;
++    uint channels;
++    uint b_feat;
++    uint w;
++    uint h;
++    uint a_offset;
++    uint b_offset;
++    uint d_offset;
++} p;
++
++layout (binding = 0) readonly buffer A {float feat_data[];};
++layout (binding = 1) readonly buffer B {float grid_data[];};
++layout (binding = 2) writeonly buffer D {float dst_data[];};
++
++layout(local_size_x = 512, local_size_y = 1, local_size_z = 1) in;
++
++// One input value, 0 outside the feature map. The test is on the float
++// coordinates: a huge or NaN coordinate has no defined conversion to int.
++float corner(uint base, float x, float y) {
++    if (!(x >= 0.0 && x < float(p.w_in) && y >= 0.0 && y < float(p.h_in))) {
++        return 0.0;
++    }
++    return feat_data[base + uint(y) * p.w_in + uint(x)];
++}
++
++void main() {
++    const uint idx = gl_GlobalInvocationID.z * 262144 + gl_GlobalInvocationID.y * 512 + gl_GlobalInvocationID.x;
++    if (idx >= p.ne) {
++        return;
++    }
++
++    const uint plane = p.w * p.h;
++    const uint xy = idx % plane;                    // pixel in the output plane
++    const uint cb = idx / plane;
++    const uint c = cb % p.channels;
++    const uint b = cb / p.channels;
++
++    const uint g = p.b_offset + b * 2 * plane + xy;
++    precise float ax = grid_data[g] + 1.0;
++    precise float bx = ax * (float(p.w_in) * 0.5);
++    precise float ix = bx - 0.5;
++    precise float ay = grid_data[g + plane] + 1.0;
++    precise float by = ay * (float(p.h_in) * 0.5);
++    precise float iy = by - 0.5;
++    precise float fx = floor(ix);
++    precise float fy = floor(iy);
++    precise float wx = ix - fx;
++    precise float ex = 1.0 - wx;
++    precise float ny = iy - fy;
++    precise float sy = 1.0 - ny;
++    precise float nw = sy * ex;
++    precise float ne = sy * wx;
++    precise float sw = ny * ex;
++    precise float se = ny * wx;
++
++    const uint base = p.a_offset + (p.b_feat == 1 ? c : b * p.channels + c) * p.w_in * p.h_in;
++    precise float x1 = fx + 1.0;
++    precise float y1 = fy + 1.0;
++    precise float acc = corner(base, fx, fy) * nw;
++    acc = fma(corner(base, x1, fy), ne, acc);
++    acc = fma(corner(base, fx, y1), sw, acc);
++    acc = fma(corner(base, x1, y1), se, acc);
++
++    dst_data[p.d_offset + idx] = acc;
++}
+diff --git a/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp b/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
+index ca6b444..96d698e 100644
+--- a/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
++++ b/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
+@@ -1065,6 +1065,8 @@ void process_shaders() {
+     string_to_spv("conv2d_dw_whcn_f16_f32", "conv2d_dw.comp", merge_maps(base_dict, {{"A_TYPE", "float16_t"}, {"B_TYPE", "float"}, {"D_TYPE", "float"}, {"WHCN", "1"}}));
+     string_to_spv("conv2d_dw_cwhn_f16_f32", "conv2d_dw.comp", merge_maps(base_dict, {{"A_TYPE", "float16_t"}, {"B_TYPE", "float"}, {"D_TYPE", "float"}, {"CWHN", "1"}}));
+ 
++    string_to_spv("grid_sample_f32", "grid_sample.comp", base_dict);
++
+     string_to_spv("roll_f32", "roll.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}}));
+ 
+     string_to_spv("add_id_f32", "add_id.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"B_TYPE", "float"}, {"D_TYPE", "float"}}));
