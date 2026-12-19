@@ -1,0 +1,61 @@
+diff --git a/src/ggml-vulkan/vulkan-shaders/norm.comp b/src/ggml-vulkan/vulkan-shaders/norm.comp
+index cc3ea0b..10329c8 100644
+--- a/src/ggml-vulkan/vulkan-shaders/norm.comp
++++ b/src/ggml-vulkan/vulkan-shaders/norm.comp
+@@ -11,21 +11,10 @@ layout(local_size_x = BLOCK_SIZE, local_size_y = 1, local_size_z = 1) in;
+ layout (binding = 0) readonly buffer X {A_TYPE data_a[];};
+ layout (binding = 1) writeonly buffer D {D_TYPE data_d[];};
+ 
+-shared vec2 sum[BLOCK_SIZE];
++shared float sum[BLOCK_SIZE];
+ 
+-void main() {
+-    const uint row = gl_WorkGroupID.z * 262144 + gl_WorkGroupID.y * 512 + gl_WorkGroupID.x;
+-    const uint tid = gl_LocalInvocationID.x;
+-
+-    sum[tid] = vec2(0.0f, 0.0f);
+-
+-    [[unroll]] for (uint col = tid; col < p.KX; col += BLOCK_SIZE) {
+-        const float xi = float(data_a[row*p.KX + col]);
+-        sum[tid].x += xi;
+-        sum[tid].y += xi * xi;
+-    }
+-
+-    // sum up partial sums and write back result
++// Adds up sum[] of the workgroup into sum[0].
++void reduce_sum(uint tid) {
+     barrier();
+     [[unroll]] for (int s = BLOCK_SIZE / 2; s > 0; s >>= 1) {
+         if (tid < s) {
+@@ -33,9 +22,29 @@ void main() {
+         }
+         barrier();
+     }
++}
+ 
+-    const float mean = sum[0].x / p.KX;
+-    const float var = sum[0].y / p.KX - mean * mean;
++void main() {
++    const uint row = gl_WorkGroupID.z * 262144 + gl_WorkGroupID.y * 512 + gl_WorkGroupID.x;
++    const uint tid = gl_LocalInvocationID.x;
++
++    // Two passes: E[x^2] - mean^2 in one pass cancels most of the float32
++    // digits of the variance when the mean is large.
++    sum[tid] = 0.0f;
++    [[unroll]] for (uint col = tid; col < p.KX; col += BLOCK_SIZE) {
++        sum[tid] += float(data_a[row*p.KX + col]);
++    }
++    reduce_sum(tid);
++    const float mean = sum[0] / p.KX;
++    barrier();
++
++    sum[tid] = 0.0f;
++    [[unroll]] for (uint col = tid; col < p.KX; col += BLOCK_SIZE) {
++        const float d = float(data_a[row*p.KX + col]) - mean;
++        sum[tid] += d * d;
++    }
++    reduce_sum(tid);
++    const float var = sum[0] / p.KX;
+     const float inv_std = inversesqrt(var + p.param1);
+ 
+     [[unroll]] for (uint col = tid; col < p.KX; col += BLOCK_SIZE) {

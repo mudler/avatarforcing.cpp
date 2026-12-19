@@ -1,7 +1,7 @@
 // GPU op test, no model needed: the ops that patches/ adds or changes run on a
 // GPU backend and on the CPU backend with the same random inputs.
 //
-//   AVATARFORCING_TEST_BACKEND   cuda, rocm or gpu; the test is skipped (77)
+//   AVATARFORCING_TEST_BACKEND   cuda, rocm, vulkan or gpu; the test is skipped (77)
 //                                when it is unset or "cpu"
 //
 // grid_sample must give the same bits (the fused GRID_SAMPLE + MUL too). The
@@ -181,7 +181,8 @@ int main() {
         return ggml_leaky_relu(g.ctx, y, slope, true);
     });
 
-    if (!gpu.set_high_priority(true)) {
+    // Vulkan has no stream priority (docs/gpu.md, "Vulkan").
+    if (gpu.device().rfind("Vulkan", 0) != 0 && !gpu.set_high_priority(true)) {
         std::printf("FAIL stream priority: the %s backend does not have it\n", gpu.device().c_str());
         ++g_failures;
     }
