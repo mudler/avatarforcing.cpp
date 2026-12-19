@@ -30,7 +30,7 @@ avatarforcing-cli --model avatarforcing-f32.gguf --portrait portrait512.png \
 | `--audio-mode M` | `normalized` | `normalized` (offline path) or `raw` (live app) wav2vec2 input |
 | `--max-seconds N` | 30 | uses only the first N s of audio (0: no limit) |
 | `--threads N` | all cores | CPU threads |
-| `--backend B` | `cpu` | compute device: `cpu`, `cuda` or `rocm` (`:N` for device N); `--device` is an alias |
+| `--backend B` | `cpu` | compute device: `cpu`, `cuda`, `rocm`, `vulkan` (`:N` for device N) or `gpu`; `--device` is an alias |
 | `--decode-batch N` | 1 on the CPU, 10 on a GPU | frames per decoder graph (0: a whole block) |
 | `--overlap`, `--no-overlap` | on for a GPU | decode block N in a second thread while the sampler computes block N + 1; on a GPU the sampler then runs on high-priority streams |
 | `--profile` | off | per-op time profile of the decoder graphs (node by node, slow) |

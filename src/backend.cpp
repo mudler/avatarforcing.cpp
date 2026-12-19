@@ -36,12 +36,15 @@ Backend::Backend(int n_threads, const std::string& device) {
         // own device type.
         dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
         if (!dev) dev = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_IGPU);
-    } else if (d.rfind("cuda", 0) == 0 || d.rfind("rocm", 0) == 0) {
-        // ggml names the devices "CUDA0", "ROCm0", ...
-        int idx = 0;
-        if (d.size() > 4) idx = std::atoi(d.c_str() + (d[4] == ':' ? 5 : 4));
-        const std::string name = (d[0] == 'c' ? "CUDA" : "ROCm") + std::to_string(idx);
-        dev = ggml_backend_dev_by_name(name.c_str());
+    } else {
+        // "cuda[:N]" and so on name the ggml devices "CUDAN", "ROCmN", "VulkanN".
+        for (const char* kind : {"CUDA", "ROCm", "Vulkan"}) {
+            const std::string prefix = lower(kind);
+            if (d.rfind(prefix, 0) != 0) continue;
+            const size_t n = prefix.size();
+            const int idx = d.size() > n ? std::atoi(d.c_str() + (d[n] == ':' ? n + 1 : n)) : 0;
+            dev = ggml_backend_dev_by_name((kind + std::to_string(idx)).c_str());
+        }
     }
     if (!dev) {
         AF_LOG("backend: device '%s' is not available in this build (available:", device.c_str());

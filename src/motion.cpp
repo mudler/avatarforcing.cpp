@@ -173,7 +173,10 @@ bool MotionModel::load(const std::string& gguf_path) {
     im2col_ = cm && std::strcmp(cm, "im2col") == 0;
     // AVATARFORCING_DEC_GRAPH=legacy keeps the CPU decoder graph on a GPU.
     const char* dg = std::getenv("AVATARFORCING_DEC_GRAPH");
-    gpu_graph_ = !be_.is_cpu() && !im2col_ && !(dg && std::strcmp(dg, "legacy") == 0);
+    // The GPU decoder graph relies on the CUDA kernels: fused chains, and
+    // convolutions that read permuted weights. Vulkan supports neither.
+    const bool vulkan = be_.device().rfind("Vulkan", 0) == 0;
+    gpu_graph_ = !be_.is_cpu() && !vulkan && !im2col_ && !(dg && std::strcmp(dg, "legacy") == 0);
     if (!loader_.load(gguf_path, be_.handle(), {"mae."})) return false;
     const int L = (int)cfg_.dec_n_levels;
 

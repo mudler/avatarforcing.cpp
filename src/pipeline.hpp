@@ -27,7 +27,7 @@
 namespace af {
 
 struct EngineOptions {
-    std::string backend = "cpu";   // cpu, cuda[:N], rocm[:N], gpu
+    std::string backend = "cpu";   // cpu, cuda[:N], rocm[:N], vulkan[:N], gpu
     int threads = 0;               // <= 0: all cores
     int decode_batch = -1;         // frames per decoder graph; < 0: 1 on the CPU, a block on a GPU; 0: a block
     int overlap = -1;              // decoder thread; < 0: on for a GPU backend
