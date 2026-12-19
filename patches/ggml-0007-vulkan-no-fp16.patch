@@ -1,0 +1,71 @@
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 0b697ef..702f760 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -5523,6 +5523,15 @@ static void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+ static bool ggml_vk_khr_cooperative_matrix_support(const vk::PhysicalDeviceProperties& props, const vk::PhysicalDeviceDriverProperties& driver_props, vk_device_architecture arch);
+ static uint32_t ggml_vk_intel_shader_core_count(const vk::PhysicalDevice& vkdev);
+ 
++// GGML_VK_NO_FP16: float32 data keeps float32 precision. Without it the F32
++// matrix-matrix shaders hold their operands in float16 (with and without
++// cooperative matrices), so it turns both off.
++#ifdef GGML_VK_NO_FP16
++static constexpr bool ggml_vk_no_fp16 = true;
++#else
++static constexpr bool ggml_vk_no_fp16 = false;
++#endif
++
+ static vk_device ggml_vk_get_device(size_t idx) {
+     VK_LOG_DEBUG("ggml_vk_get_device(" << idx << ")");
+ 
+@@ -5591,7 +5600,7 @@ static vk_device ggml_vk_get_device(size_t idx) {
+                 device->subgroup_size_control = true;
+ #if defined(GGML_VULKAN_COOPMAT_GLSLC_SUPPORT)
+             } else if (strcmp("VK_KHR_cooperative_matrix", properties.extensionName) == 0 &&
+-                       !getenv("GGML_VK_DISABLE_COOPMAT")) {
++                       !getenv("GGML_VK_DISABLE_COOPMAT") && !ggml_vk_no_fp16) {
+                 device->coopmat_support = true;
+                 device->coopmat_m = 0;
+                 device->coopmat_n = 0;
+@@ -5599,7 +5608,7 @@ static vk_device ggml_vk_get_device(size_t idx) {
+ #endif
+ #if defined(GGML_VULKAN_COOPMAT2_GLSLC_SUPPORT)
+             } else if (strcmp("VK_NV_cooperative_matrix2", properties.extensionName) == 0 &&
+-                       !getenv("GGML_VK_DISABLE_COOPMAT2")) {
++                       !getenv("GGML_VK_DISABLE_COOPMAT2") && !ggml_vk_no_fp16) {
+                 coopmat2_support = true;
+ #endif
+             } else if (strcmp(VK_NV_COOPERATIVE_MATRIX_DECODE_VECTOR_EXTENSION_NAME, properties.extensionName) == 0 &&
+@@ -5779,7 +5788,7 @@ static vk_device ggml_vk_get_device(size_t idx) {
+         device->subgroup_vote = (vk11_props.subgroupSupportedStages & vk::ShaderStageFlagBits::eCompute) &&
+                                 (vk11_props.subgroupSupportedOperations & vk::SubgroupFeatureFlagBits::eVote);
+ 
+-        const bool force_disable_f16 = getenv("GGML_VK_DISABLE_F16") != nullptr;
++        const bool force_disable_f16 = getenv("GGML_VK_DISABLE_F16") != nullptr || ggml_vk_no_fp16;
+ 
+         device->fp16 = !force_disable_f16 && fp16_storage && fp16_compute;
+ 
+@@ -6405,12 +6414,12 @@ static void ggml_vk_print_gpu_info(size_t idx) {
+             fp16_compute = true;
+ #if defined(GGML_VULKAN_COOPMAT_GLSLC_SUPPORT)
+        } else if (strcmp("VK_KHR_cooperative_matrix", properties.extensionName) == 0 &&
+-                   !getenv("GGML_VK_DISABLE_COOPMAT")) {
++                   !getenv("GGML_VK_DISABLE_COOPMAT") && !ggml_vk_no_fp16) {
+             coopmat_support = true;
+ #endif
+ #if defined(GGML_VULKAN_COOPMAT2_GLSLC_SUPPORT)
+         } else if (strcmp("VK_NV_cooperative_matrix2", properties.extensionName) == 0 &&
+-                   !getenv("GGML_VK_DISABLE_COOPMAT2")) {
++                   !getenv("GGML_VK_DISABLE_COOPMAT2") && !ggml_vk_no_fp16) {
+             coopmat2_support = true;
+ #endif
+         } else if (strcmp(VK_NV_COOPERATIVE_MATRIX_DECODE_VECTOR_EXTENSION_NAME, properties.extensionName) == 0 &&
+@@ -6435,7 +6444,7 @@ static void ggml_vk_print_gpu_info(size_t idx) {
+     const vk_device_architecture device_architecture = get_device_architecture(physical_device);
+ 
+     const char* GGML_VK_DISABLE_F16 = getenv("GGML_VK_DISABLE_F16");
+-    bool force_disable_f16 = GGML_VK_DISABLE_F16 != nullptr;
++    bool force_disable_f16 = GGML_VK_DISABLE_F16 != nullptr || ggml_vk_no_fp16;
+ 
+     bool fp16 = !force_disable_f16 && fp16_storage && fp16_compute;
+ 

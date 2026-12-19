@@ -94,6 +94,11 @@ if(TARGET ggml-hip)
   target_compile_options(ggml-hip PRIVATE $<$<COMPILE_LANGUAGE:HIP>:-ffp-contract=on>)
 endif()
 
+# Vulkan in float32 too: ggml would otherwise compute F32 GEMMs in float16.
+if(TARGET ggml-vulkan)
+  target_compile_definitions(ggml-vulkan PRIVATE GGML_VK_NO_FP16)
+endif()
+
 add_library(avatarforcing STATIC
     src/common.cpp
     src/backend.cpp
