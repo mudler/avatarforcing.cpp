@@ -26,6 +26,9 @@ set_tests_properties(test_quant PROPERTIES LABELS "model" TIMEOUT 1800)
 # Live mode feature schedule, reanchor policy and cross-fade; needs no model.
 af_add_test(test_live_schedule)
 
+# mp4 output to a path without the .mp4 extension; needs ffmpeg, no model.
+af_add_test(test_video_writer)
+
 # Live mode reanchor on a model.
 af_add_test(test_live_reanchor)
 set_tests_properties(test_live_reanchor PROPERTIES LABELS "model" TIMEOUT 3600)

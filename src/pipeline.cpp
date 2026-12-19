@@ -673,11 +673,13 @@ bool VideoWriter::open(const std::string& ffmpeg, const std::string& out_path, c
         const long long us = (long long)min_frames * 1000000LL / fps;
         argv_s.insert(argv_s.end(), {"-af", "apad=whole_dur=" + std::to_string(us) + "us"});
     }
-    argv_s.insert(argv_s.end(), {"-shortest", out_path});
+    // "-f mp4": out_path need not end in .mp4 (a temporary file, for example),
+    // and ffmpeg guesses the format from the extension.
+    argv_s.insert(argv_s.end(), {"-shortest", "-f", "mp4", out_path});
     if (audio_path.empty())
         argv_s = {ffmpeg, "-y", "-loglevel", "error",
                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", size, "-r", rate, "-i", "-",
-                  "-c:v", "libx264", "-pix_fmt", "yuv420p", out_path};
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "mp4", out_path};
     std::vector<char*> argv;
     for (auto& s : argv_s) argv.push_back(const_cast<char*>(s.c_str()));
     argv.push_back(nullptr);
@@ -800,7 +802,7 @@ bool mux_audio(const std::string& ffmpeg, const std::string& video_path, const s
                const std::string& out_path, std::string& err) {
     std::vector<std::string> argv_s = {ffmpeg, "-y", "-loglevel", "error", "-i", video_path, "-i", audio_path,
                                        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-                                       "-shortest", out_path};
+                                       "-shortest", "-f", "mp4", out_path};
     std::vector<char*> argv;
     for (auto& s : argv_s) argv.push_back(const_cast<char*>(s.c_str()));
     argv.push_back(nullptr);
