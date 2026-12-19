@@ -606,7 +606,7 @@ bit-exact, so they fail on a driver that rounds `fma()` twice.
 The decoder uses the CPU graph (phase convolutions) with a 10-frame block per
 graph: the CUDA decoder graph needs convolutions that the Vulkan backend does
 not have. There is no kernel fusion and no stream priority. With overlap, a
-sampler block takes about 380 ms instead of 47 ms (F16), because it shares the
+sampler block takes about 310 ms instead of 47 ms (F16), because it shares the
 GPU with the decoder, so overlap saves little.
 
 Measured on an AMD Ryzen AI Max+ 395 with its Radeon 8060S (Mesa 25.2.8
@@ -615,13 +615,13 @@ parity tests pass on this GPU with the CPU gates.
 
 | | F16, GPU | F32, GPU | F16, CPU | F32, CPU |
 |---|---:|---:|---:|---:|
-| generate | 10.0 s | 11.2 s | 57.9 s | 61.5 s |
-| decoder, per frame | 31 ms | 34 ms | 202 ms | 214 ms |
-| sampler, per block, no overlap | 47 ms | 65 ms | 53 ms | 71 ms |
+| generate | 9.8 s | 11.1 s | 57.9 s | 61.5 s |
+| decoder, per frame | 30 ms | 34 ms | 202 ms | 214 ms |
+| sampler, per block, no overlap | 47 ms | 67 ms | 53 ms | 71 ms |
 
 The CPU runs use `--threads 16`, one per core; the default of 32 threads is
 two to three times slower on this processor.
 
 Against the CPU frames of the same input (`scripts/compare_frames.py`), the
-GPU frames have a minimum SSIM of 0.999997 with F32 (largest pixel difference
-1) and 0.99897 with F16 (largest 15).
+GPU frames have a minimum SSIM of 0.999995 with F32 (largest pixel difference
+1) and 0.99931 with F16 (largest 14).
