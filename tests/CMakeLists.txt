@@ -23,6 +23,9 @@ set_tests_properties(test_wav2vec2_parity PROPERTIES LABELS "model" TIMEOUT 1800
 af_add_test(test_quant)
 set_tests_properties(test_quant PROPERTIES LABELS "model" TIMEOUT 1800)
 
+# The patched ops on a GPU backend against the CPU backend; needs no model.
+af_add_test(test_gpu_ops)
+
 # Live mode feature schedule, reanchor policy and cross-fade; needs no model.
 af_add_test(test_live_schedule)
 

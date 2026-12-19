@@ -1,0 +1,46 @@
+diff --git a/src/ggml-cuda/vendors/hip.h b/src/ggml-cuda/vendors/hip.h
+index a6115cd80..d5dee1683 100644
+--- a/src/ggml-cuda/vendors/hip.h
++++ b/src/ggml-cuda/vendors/hip.h
+@@ -57,13 +57,16 @@
+ #define cudaDeviceEnablePeerAccess hipDeviceEnablePeerAccess
+ #define cudaDeviceGetAttribute hipDeviceGetAttribute
+ #define cudaDeviceGetPCIBusId hipDeviceGetPCIBusId
++#define cudaDeviceGetStreamPriorityRange hipDeviceGetStreamPriorityRange
+ #define cudaDeviceProp hipDeviceProp_t
+ #define cudaDeviceSynchronize hipDeviceSynchronize
+ #define cudaError_t hipError_t
+ #define cudaErrorMemoryAllocation hipErrorOutOfMemory
+ #define cudaErrorPeerAccessAlreadyEnabled hipErrorPeerAccessAlreadyEnabled
+ #define cudaErrorPeerAccessNotEnabled hipErrorPeerAccessNotEnabled
++#define cudaEventCreate hipEventCreate
+ #define cudaEventCreateWithFlags hipEventCreateWithFlags
++#define cudaEventElapsedTime hipEventElapsedTime
+ #define cudaEventDisableTiming hipEventDisableTiming
+ #define cudaEventRecord hipEventRecord
+ #define cudaEventSynchronize hipEventSynchronize
+@@ -115,6 +118,7 @@
+ #define CUmemAllocationProp hipMemAllocationProp
+ #define cuDeviceGetAttribute hipDeviceGetAttribute
+ #define cudaStreamCreateWithFlags hipStreamCreateWithFlags
++#define cudaStreamCreateWithPriority hipStreamCreateWithPriority
+ #define cudaStreamDestroy hipStreamDestroy
+ #define cudaStreamFireAndForget hipStreamFireAndForget
+ #define cudaStreamNonBlocking hipStreamNonBlocking
+diff --git a/src/ggml-cuda/ggml-cuda.cu b/src/ggml-cuda/ggml-cuda.cu
+index d4fa82857..531e80c36 100644
+--- a/src/ggml-cuda/ggml-cuda.cu
++++ b/src/ggml-cuda/ggml-cuda.cu
+@@ -1621,6 +1621,12 @@ static const cublas_force_compute_type & ggml_cuda_cublas_get_force_compute_type
+             GGML_LOG_INFO("Detected GGML_CUDA_FORCE_CUBLAS_COMPUTE_16F\n");
+             result.fp16 = true;
+         }
++#ifdef GGML_CUDA_CUBLAS_COMPUTE_32F
++        // F16 GEMMs accumulate in float32 unless the environment asks for 16F.
++        // hipBLAS on RDNA3 accumulates in the compute type, unlike the NVIDIA
++        // tensor cores.
++        result.fp32 = !result.fp16;
++#endif
+ 
+         return result;
+     }();

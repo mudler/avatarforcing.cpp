@@ -22,8 +22,8 @@ namespace af {
 // after the allocation, so the build function registers it with set_input()
 // instead of writing tensor data directly.
 //
-// The device is "cpu" or "cuda" ("cuda:N" for device N; "gpu" takes the first
-// GPU device of any ggml backend). Every node of a graph must be supported by
+// The device is "cpu", "cuda" or "rocm" ("cuda:N", "rocm:N" for device N;
+// "gpu" takes the first GPU device of any ggml backend). Every node of a graph must be supported by
 // the device: compute() checks this before it runs a graph on a non-CPU
 // device and fails with the list of unsupported ops, so no op runs on the
 // CPU behind the caller's back.

@@ -5,7 +5,7 @@
 //   AVATARFORCING_TEST_MOTION_BASELINE  baseline GGUF
 //                                       (scripts/dumps_to_baseline.py --component motion)
 //   AVATARFORCING_TEST_THREADS          CPU threads (default 8)
-//   AVATARFORCING_TEST_BACKEND          cpu (default) or cuda
+//   AVATARFORCING_TEST_BACKEND          cpu (default), cuda or rocm
 //   AVATARFORCING_TEST_CHUNK            frames per decoder graph (default 1, 0 = whole block)
 //   AVATARFORCING_TEST_RUNS             timing runs, the fastest is reported (default 1)
 //   AVATARFORCING_TEST_DUMP_DIR         writes the frame-0 decoder taps there as raw float32

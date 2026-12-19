@@ -29,8 +29,8 @@ if(NOT DEFINED GGML_LLAMAFILE)
 endif()
 
 # ggml is used with the patches in patches/ applied: a grid_sample operator
-# with CPU and CUDA kernels, and a switch that keeps the CUDA GEMMs in full
-# float32 (no TF32). The submodule stays clean; configure copies it to the
+# with CPU and CUDA kernels (ggml-hip builds the CUDA one for ROCm), and a
+# switch that keeps the CUDA GEMMs in full float32 (no TF32). The submodule stays clean; configure copies it to the
 # build tree and applies the patches there.
 set(AF_GGML_SRC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml)
 set(AF_GGML_PATCHED ${CMAKE_CURRENT_BINARY_DIR}/ggml-patched)
@@ -75,11 +75,22 @@ endif()
 # priorities (docs/gpu.md).
 set(GGML_CUDA_NO_FAST_MATH ON)
 add_subdirectory(${AF_GGML_PATCHED} ggml)
+set(AF_GPU_KERNEL_DEFINES GGML_CUDA_NORM_TWO_PASS GGML_CUDA_CONV2D_IGEMM GGML_CUDA_FUSE_CHAN_AFFINE
+    GGML_CUDA_CONV2D_DW_TILED GGML_CUDA_BLOCK_REDUCE_SYNC GGML_CUDA_CONV2D_TILE GGML_CUDA_FUSE_DECODER
+    GGML_CUDA_OP_PROFILE GGML_CUDA_STREAM_PRIORITY)
 if(TARGET ggml-cuda)
-  target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_NO_TF32 GGML_CUDA_NORM_TWO_PASS GGML_CUDA_CONV2D_IGEMM
-                                                     GGML_CUDA_FUSE_CHAN_AFFINE GGML_CUDA_CONV2D_DW_TILED
-                                                     GGML_CUDA_BLOCK_REDUCE_SYNC GGML_CUDA_CONV2D_TILE
-                                                     GGML_CUDA_FUSE_DECODER GGML_CUDA_OP_PROFILE GGML_CUDA_STREAM_PRIORITY)
+  target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_NO_TF32 ${AF_GPU_KERNEL_DEFINES})
+endif()
+# ROCm: ggml-hip builds the CUDA sources. It does not use fast math, and its
+# hipBLAS has no TF32, so GGML_CUDA_NO_TF32 is left out: it would only turn off
+# the MFMA kernels, which multiply in float32.
+if(TARGET ggml-hip)
+  target_compile_definitions(ggml-hip PRIVATE ${AF_GPU_KERNEL_DEFINES} GGML_CUDA_CUBLAS_COMPUTE_32F)
+  # The exact kernels write every operation with a rounding intrinsic
+  # (__fmul_rn, __fadd_rn), which nvcc does not contract. In HIP these are
+  # plain operators and clang contracts across them by default; "on" limits
+  # contraction to one source expression, which keeps them apart.
+  target_compile_options(ggml-hip PRIVATE $<$<COMPILE_LANGUAGE:HIP>:-ffp-contract=on>)
 endif()
 
 add_library(avatarforcing STATIC

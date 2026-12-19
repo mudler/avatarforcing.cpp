@@ -5,7 +5,7 @@
 //   AVATARFORCING_TEST_W2V2_BASELINE   wav2vec2 baseline GGUF
 //                                      (scripts/dumps_to_baseline.py --w2v2)
 //   AVATARFORCING_TEST_THREADS         CPU threads (default 8)
-//   AVATARFORCING_TEST_BACKEND         cpu (default) or cuda
+//   AVATARFORCING_TEST_BACKEND         cpu (default), cuda or rocm
 //   AVATARFORCING_TEST_LONG_SECONDS    length of the long-phrase run (default 30, 0 = off)
 // Exits 77 (skip) when a path is unset or missing.
 //

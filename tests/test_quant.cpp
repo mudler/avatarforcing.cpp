@@ -6,7 +6,7 @@
 //   AVATARFORCING_TEST_BASELINE    flow baseline GGUF: inputs of the flow forwards
 //   AVATARFORCING_TEST_W2V2_BASELINE  wav2vec2 baseline GGUF: the speech PCM
 //   AVATARFORCING_TEST_THREADS     CPU threads (default 8)
-//   AVATARFORCING_TEST_BACKEND     cpu (default) or cuda
+//   AVATARFORCING_TEST_BACKEND     cpu (default), cuda or rocm
 // Exits 77 (skip) when the quant GGUF, the F32 GGUF or both baselines are
 // unset or missing. A baseline that is unset skips its part.
 //

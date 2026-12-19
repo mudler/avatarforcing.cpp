@@ -23,7 +23,7 @@
  * no nesting. NULL or "" means no options. An unknown key is an error.
  *
  *   Context options (avatarforcing_load):
- *     "backend"      string  "cpu" (default), "cuda", "cuda:N" or "gpu"
+ *     "backend"      string  "cpu" (default), "cuda", "rocm" (":N") or "gpu"
  *     "threads"      int     CPU threads; 0 (default): all cores
  *     "decode_batch" int     frames per decoder graph; default 1 on the CPU,
  *                            a whole block (10) on a GPU; 0: a whole block

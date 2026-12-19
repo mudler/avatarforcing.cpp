@@ -95,7 +95,7 @@ void usage(const char* prog) {
         "  --max-seconds N       keep the first N s of audio (default 30, as upstream;\n"
         "                        0: no limit)\n"
         "  --threads N           CPU threads (default: all cores)\n"
-        "  --backend B           compute device: cpu (default), cuda, cuda:N; --device is\n"
+        "  --backend B           compute device: cpu (default), cuda[:N], rocm[:N]; --device is\n"
         "                        an alias\n"
         "  --decode-batch N      frames per decoder graph (default: 1 on the CPU, a whole\n"
         "                        block of 10 on a GPU)\n"

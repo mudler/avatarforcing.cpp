@@ -10,7 +10,7 @@
 //   AVATARFORCING_TEST_BASELINE  baseline GGUF (scripts/dumps_to_baseline.py,
 //                                with the sampler runs)
 //   AVATARFORCING_TEST_THREADS   CPU threads (default 8)
-//   AVATARFORCING_TEST_BACKEND   cpu (default) or cuda
+//   AVATARFORCING_TEST_BACKEND   cpu (default), cuda or rocm
 // Exits 77 (skip) when a path is unset or missing.
 //
 // Metric: max_abs = max |got - ref|, max_rel = max_abs / max |ref|.

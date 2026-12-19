@@ -89,7 +89,7 @@ Context options go to `avatarforcing_load`:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `backend` | string | `"cpu"` | compute device: `cpu`, `cuda`, `cuda:N` or `gpu` |
+| `backend` | string | `"cpu"` | compute device: `cpu`, `cuda`, `rocm` (`:N` for device N) or `gpu` |
 | `threads` | int | 0 (all cores) | CPU threads |
 | `decode_batch` | int | 1 on the CPU, 10 on a GPU | frames per decoder graph; 0: a whole block |
 | `overlap` | bool | true on a GPU | decoder in a second thread while the sampler computes the next block |

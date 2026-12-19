@@ -1,6 +1,6 @@
-# GPU backend (CUDA)
+# GPU backends (CUDA and ROCm)
 
-The whole pipeline runs on the ggml CUDA backend: the wav2vec2 audio
+The whole pipeline runs on the ggml CUDA backend (for ROCm see "ROCm (HIP)"): the wav2vec2 audio
 features, the condition embedder and flow transformer of the sampler, and the
 motion encoder and decoder. No op falls back to the CPU. The host does only
 the small per-step work of the sampler (the CFG combination and the
@@ -471,6 +471,77 @@ motion model has only lengths that are multiples of 4.
 lanes; the active lanes get the same fused multiply-add as before. With it
 all four tests pass on the CPU of an NVIDIA Thor with `GGML_NATIVE=ON` (and
 with `-march=armv8.2-a+sve`). The CUDA path does not use this kernel.
+
+## ROCm (HIP)
+
+ggml's HIP backend builds the CUDA sources, so ROCm runs the same kernels,
+`GRID_SAMPLE` and the decoder fusions included. ROCm 6.1 or later is
+necessary (tested with 7.2.4 on an AMD Radeon 8060S, gfx1151, an integrated
+GPU).
+
+```sh
+git submodule update --init
+cmake -B build -DGGML_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1151 \
+    -DCMAKE_HIP_COMPILER=/opt/rocm/llvm/bin/clang++
+cmake --build build -j
+build/examples/cli/avatarforcing-cli --backend rocm --model avatarforcing-f16.gguf \
+    --portrait portrait512.png --audio speech.wav -o out.mp4
+```
+
+`--backend` takes `rocm`, `rocm:N` or `gpu`. `gpu` also takes an integrated
+GPU, which ggml reports as a separate device type.
+
+What differs from the CUDA build:
+
+| Difference | Reason |
+|---|---|
+| `-ffp-contract=on` for the HIP sources | HIP's `__fmul_rn` and `__fadd_rn` are plain operators, and clang contracts across them by default. `grid_sample` then differed from the CPU in the low bits |
+| `GGML_CUDA_CUBLAS_COMPUTE_32F` (`patches/ggml-0005-hip.patch`) | hipBLAS on RDNA3 accumulates an F16 GEMM in F16. The F16 GGUF was then up to 20 % (max relative) off the F32 features (`test_quant`) |
+| no `GGML_CUDA_NO_TF32` | hipBLAS has no TF32 math mode, and the AMD MFMA F32 kernels multiply in float32 |
+| no `GGML_CUDA_NO_FAST_MATH` | ggml does not build HIP with fast math |
+| HIP names for the event and stream priority calls (`patches/ggml-0005-hip.patch`) | needed by the op profiler and the sampler priority |
+
+The other switches of "Patches to ggml" are on. The kernel switches are not
+optional: without them the decoder graph of the GPU aborts in the stock
+`CONV_2D` kernel, which needs a contiguous weight.
+
+`test_gpu_ops` compares the patched ops on the GPU with the CPU and needs no
+model:
+
+```sh
+AVATARFORCING_TEST_BACKEND=rocm ctest --test-dir build -R test_gpu_ops -V
+```
+
+### Parity on ROCm
+
+With `AVATARFORCING_TEST_BACKEND=rocm` and the F32 GGUF, the flow, sampler,
+motion and wav2vec2 parity tests pass with the CPU gates, and `test_quant`
+passes for F16. End to end (the 11 s `jfk.wav`, 275 frames, shared noise,
+nfe 6, against the PyTorch reference frames): min SSIM 0.999987, mean
+0.999998, largest pixel difference 1 uint8 level. The F16 frames against the
+F32 frames of the same GPU: min SSIM 0.997258. The frames with and without
+`--overlap` are identical.
+
+`test_live_reanchor` fails its continuity check at frame 30 on this machine.
+It fails with the same numbers on an x86 CPU, so the cause is not the GPU
+backend.
+
+### Performance on ROCm
+
+AMD Ryzen AI Max+ 395 with Radeon 8060S, ROCm 7.2.4, the 11 s `jfk.wav`,
+mp4 output. The CPU is the same chip, built with `GGML_NATIVE=ON`.
+
+| | CPU, 16 threads, F32 | ROCm, F32 | ROCm, F16 |
+|---|---|---|---|
+| realtime factor, generate, nfe 6 | 5.63 | 0.41 | 0.34 to 0.36 |
+| period between finished blocks, nfe 6 | 2170 ms | 155 to 158 ms | 124 to 132 ms |
+| decoder, block of 10 frames, during overlap | 2088 ms (no overlap) | 156 ms | 126 to 129 ms |
+| first block latency | 2381 ms | 228 to 269 ms | 269 to 286 ms |
+| realtime factor, nfe 10 | | 0.52 | 0.38 |
+
+The CPU run with the default 32 threads was slower (realtime factor 13.9)
+than with 16. Without `--overlap` the F32 factor on ROCm is 0.52. With
+`GGML_CUDA_DEC_FUSE=0` a decoder block takes 200 ms instead of 156 ms.
 
 ## Metal (not done)
 

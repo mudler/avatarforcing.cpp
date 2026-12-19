@@ -1,8 +1,8 @@
 # avatarforcing-cli
 
 `avatarforcing-cli` turns a portrait and a speech recording into a lip-synced
-talking-head video. It runs the whole model in C++ on the ggml CPU or CUDA
-backend (`docs/gpu.md`) and calls `ffmpeg` to encode the mp4. The C API
+talking-head video. It runs the whole model in C++ on the ggml CPU, CUDA or
+ROCm backend (`docs/gpu.md`) and calls `ffmpeg` to encode the mp4. The C API
 (`docs/capi.md`) runs the same pipeline.
 
 ```sh
@@ -30,9 +30,9 @@ avatarforcing-cli --model avatarforcing-f32.gguf --portrait portrait512.png \
 | `--audio-mode M` | `normalized` | `normalized` (offline path) or `raw` (live app) wav2vec2 input |
 | `--max-seconds N` | 30 | uses only the first N s of audio (0: no limit) |
 | `--threads N` | all cores | CPU threads |
-| `--backend B` | `cpu` | compute device: `cpu`, `cuda` or `cuda:N`; `--device` is an alias |
+| `--backend B` | `cpu` | compute device: `cpu`, `cuda` or `rocm` (`:N` for device N); `--device` is an alias |
 | `--decode-batch N` | 1 on the CPU, 10 on a GPU | frames per decoder graph (0: a whole block) |
-| `--overlap`, `--no-overlap` | on for a GPU | decode block N in a second thread while the sampler computes block N + 1; on CUDA the sampler then runs on high-priority streams |
+| `--overlap`, `--no-overlap` | on for a GPU | decode block N in a second thread while the sampler computes block N + 1; on a GPU the sampler then runs on high-priority streams |
 | `--profile` | off | per-op time profile of the decoder graphs (node by node, slow) |
 | `--realtime` | off | live mode: steps on the wall clock, one block every 400 ms, and counts the late blocks |
 | `--queue-blocks N` | 3 | live mode: blocks that may wait for the writer |
